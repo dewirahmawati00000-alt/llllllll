@@ -547,73 +547,59 @@ body {
 }
 
 
-.lightbox {
-  display: none;
-  position: fixed;
-  inset: 0;
-  z-index: 9999;
-  
-
-  background: radial-gradient(
-      circle at center,
-      rgba(255, 255, 255, 0.08) 0%,
-      rgba(0, 0, 0, 0.92) 70%
-    ),
-    url('img/smoke.png'); 
-  
-  background-size: cover;
-  justify-content: center;
-  align-items: center;
-  backdrop-filter: blur(4px);
-}
-
-.lightbox.active { display: flex; }
-
-  .lightbox-img {
-    width: auto;
-    height: 90vh;       
-    max-height: 90vh;
-    object-fit: contain;
-    border-radius: 10px;
-    box-shadow: none;
-  }
-
-
+/* ============================
+   LIGHTBOX WRAPPER
+============================ */
 .lightbox {
   position: fixed;
   inset: 0;
-  background: rgba(0,0,0,.9);
   display: flex;
-  align-items: center;
   justify-content: center;
+  align-items: center;
+  background: rgba(0,0,0,0.92);
   z-index: 9999;
   opacity: 0;
   pointer-events: none;
   transition: opacity .25s ease;
+  backdrop-filter: blur(4px);
 }
-
 
 .lightbox.active {
   opacity: 1;
   pointer-events: auto;
 }
 
-
+/* ============================
+   IMAGE — FIX PINCH ZOOM
+============================ */
 .lightbox-img {
-  max-width: 90%;
-  max-height: 90%;
   position: absolute;
   top: 50%;
   left: 50%;
   translate: -50% -50%;
-  transform-origin: center center;
+
+  /* Penting! Hapus pembatas agar pinch zoom bebas */
+  max-width: none;
+  max-height: none;
+  width: auto;
+  height: auto;
+
+  object-fit: contain;
   user-select: none;
-  -webkit-user-drag: none;
   -webkit-user-select: none;
-  transition: transform .25s ease; 
-  cursor: zoom-in;
+  -webkit-user-drag: none;
+
+  transform-origin: center center;
+  transition: transform .25s ease;
+
+  /* FIX TERPENTING */
+  touch-action: pinch-zoom;
+  /* bukan none! */
 }
 
+/* ============================
+   ZOOM INDICATOR
+============================ */
 .zoom-indicator {
   position: fixed;
   bottom: 20px;
@@ -628,22 +614,24 @@ body {
   pointer-events: none;
 }
 
-
-
+/* ============================
+   CLOSE BUTTON
+============================ */
 .lightbox-close {
   position: absolute;
   top: 20px;
   right: 30px;
   color: #fff;
   font-size: 40px;
-  cursor: pointer;
   font-weight: 300;
-  z-index: 10;
-  transition: 0.2s;
+  cursor: pointer;
+  transition: .2s;
 }
 .lightbox-close:hover { color: #ffcc00; }
 
-
+/* ============================
+   NEXT / PREV BUTTON
+============================ */
 .lightbox-prev,
 .lightbox-next {
   position: absolute;
@@ -656,13 +644,12 @@ body {
   font-size: 32px;
   cursor: pointer;
   border-radius: 50%;
-  user-select: none;
+  transform: translateY(-50%);
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: transform 0.25s ease, color 0.25s ease;
-  transform: translateY(-50%);
   backdrop-filter: blur(6px);
+  transition: .25s;
   border: 1px solid rgba(255,255,255,0.1);
 }
 
@@ -675,16 +662,13 @@ body {
 .lightbox-prev { left: 40px; }
 .lightbox-next { right: 40px; }
 
-.lightbox-img {
-  touch-action: none;
-  -ms-touch-action: none;
-  will-change: transform;
-} 
-
 @media (max-width: 768px) {
   .lightbox-prev,
-  .lightbox-next { display: none; }
+  .lightbox-next {
+    display: none;
+  }
 }
+
 
 .produk-slider-hint,
 .portfolio-hint {
