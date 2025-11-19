@@ -184,6 +184,17 @@ document.addEventListener("DOMContentLoaded", () => {
   let lastTapTime = 0;
   let swipeStartX = 0;
 
+  // ====== pinch zoom variables ======
+  let pinchStartDist = 0;
+  let pinchStartScale = 1;
+  let touchCount = 0;
+
+  function getDistance(t) {
+    const dx = t[0].clientX - t[1].clientX;
+    const dy = t[0].clientY - t[1].clientY;
+    return Math.hypot(dx, dy);
+  }
+
   function updateCursor() {
     if (!lightboxImg) return;
     lightboxImg.style.cursor = scale <= 1 ? "default" : (isDragging ? "grabbing" : "grab");
@@ -201,7 +212,6 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   function applyTransform() {
-    if (!lightboxImg) return;
     lightboxImg.style.transform = `translate(${posX}px, ${posY}px) scale(${scale})`;
     updateCursor();
     if (zoomIndicator) zoomIndicator.textContent = `Zoom: ${Math.round(scale * 100)}%`;
@@ -217,7 +227,7 @@ document.addEventListener("DOMContentLoaded", () => {
   kategoriItems.forEach(item => {
     item.addEventListener("click", () => {
       const cat = item.getAttribute("data-category");
-      const container = produkData ? produkData.querySelector(`[data-category="${cat}"]`) : null;
+      const container = produkData?.querySelector(`[data-category="${cat}"]`);
       if (!container) return;
       currentList = [...container.querySelectorAll("img")].map(i => i.dataset.full || i.src);
       currentIndex = 0;
@@ -226,24 +236,22 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   function openLightbox() {
-    if (!lightbox || !lightboxImg) return;
     resetZoom();
     lightboxImg.src = currentList[currentIndex];
     lightbox.classList.add("active");
     document.body.style.overflow = "hidden";
+
     lightboxImg.style.transition = "transform .25s ease";
     lightboxImg.style.transform = "translate(0px,0px) scale(0.7)";
     setTimeout(applyTransform, 20);
   }
 
   function nextImage() {
-    if (!currentList.length) return;
     currentIndex = (currentIndex + 1) % currentList.length;
     openLightbox();
   }
 
   function prevImage() {
-    if (!currentList.length) return;
     currentIndex = (currentIndex - 1 + currentList.length) % currentList.length;
     openLightbox();
   }
@@ -252,7 +260,6 @@ document.addEventListener("DOMContentLoaded", () => {
   if (btnNext) btnNext.addEventListener("click", e => { e.stopPropagation(); nextImage(); });
 
   if (lightboxClose) lightboxClose.addEventListener("click", () => {
-    if (!lightbox) return;
     lightbox.classList.remove("active");
     document.body.style.overflow = "";
     resetZoom();
@@ -267,7 +274,7 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   document.addEventListener("keydown", e => {
-    if (!lightbox || !lightbox.classList.contains("active")) return;
+    if (!lightbox.classList.contains("active")) return;
     if (e.key === "ArrowLeft") prevImage();
     if (e.key === "ArrowRight") nextImage();
     if (e.key === "Escape") {
@@ -278,11 +285,78 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   if (lightboxImg) {
+
+    // ===================== PINCH ZOOM (NEW) ======================
+    lightboxImg.addEventListener("touchstart", e => {
+      touchCount = e.touches.length;
+
+      // pinch start
+      if (e.touches.length === 2) {
+        pinchStartDist = getDistance(e.touches);
+        pinchStartScale = scale;
+      }
+
+      // drag when zoom in
+      if (e.touches.length === 1 && scale > 1) {
+        isDragging = true;
+        startX = e.touches[0].clientX - posX;
+        startY = e.touches[0].clientY - posY;
+      }
+
+      // swipe when zoom = 1
+      if (scale === 1 && e.touches.length === 1) {
+        swipeStartX = e.touches[0].clientX;
+      }
+
+    }, { passive: true });
+
+    lightboxImg.addEventListener("touchmove", e => {
+      // pinch zoom
+      if (e.touches.length === 2) {
+        e.preventDefault();
+        const newDist = getDistance(e.touches);
+        let newScale = (newDist / pinchStartDist) * pinchStartScale;
+        scale = Math.min(Math.max(1, newScale), 4);
+        constrainDrag();
+        applyTransform();
+        return;
+      }
+
+      // drag
+      if (isDragging && e.touches.length === 1) {
+        e.preventDefault();
+        posX = e.touches[0].clientX - startX;
+        posY = e.touches[0].clientY - startY;
+        constrainDrag();
+        applyTransform();
+      }
+
+    }, { passive: false });
+
+    lightboxImg.addEventListener("touchend", e => {
+
+      // swipe left/right ONLY when zoom=1
+      if (scale === 1 && e.changedTouches.length === 1) {
+        const diff = swipeStartX - e.changedTouches[0].clientX;
+        if (Math.abs(diff) > 60) diff > 0 ? nextImage() : prevImage();
+      }
+
+      isDragging = false;
+      touchCount = 0;
+      updateCursor();
+    }, { passive: true });
+
+    // ================= MOUSE ZOOM ==================
     lightboxImg.addEventListener("wheel", e => {
       e.preventDefault();
       const delta = e.deltaY > 0 ? -0.15 : 0.15;
       scale = Math.min(Math.max(1, scale + delta), 4);
-      if (scale === 1) { posX = 0; posY = 0; }
+
+      if (scale === 1) {
+        posX = 0;
+        posY = 0;
+      }
+
       constrainDrag();
       applyTransform();
     }, { passive: false });
@@ -308,42 +382,6 @@ document.addEventListener("DOMContentLoaded", () => {
       updateCursor();
     });
 
-    lightboxImg.addEventListener("touchstart", e => {
-      touchCount = e.touches.length;
-      if (e.touches.length === 1 && scale > 1) {
-        isDragging = true;
-        startX = e.touches[0].clientX - posX;
-        startY = e.touches[0].clientY - posY;
-      }
-      if (scale === 1 && e.touches.length === 1) {
-        swipeStartX = e.touches[0].clientX;
-      }
-    }, { passive: true });
-
-    lightboxImg.addEventListener("touchmove", e => {
-      if (isDragging && e.touches.length === 1) {
-        e.preventDefault();
-        posX = e.touches[0].clientX - startX;
-        posY = e.touches[0].clientY - startY;
-        constrainDrag();
-        applyTransform();
-      }
-    }, { passive: false });
-
-    lightboxImg.addEventListener("touchend", e => {
-      if (scale === 1 && e.changedTouches && e.changedTouches.length === 1) {
-        const diff = swipeStartX - e.changedTouches[0].clientX;
-        if (Math.abs(diff) > 60) diff > 0 ? nextImage() : prevImage();
-      }
-      if (touchCount === 1) {
-        const now = Date.now();
-        if (now - lastTapTime < 300) resetZoom();
-        lastTapTime = now;
-      }
-      isDragging = false;
-      touchCount = 0;
-      updateCursor();
-    }, { passive: true });
   }
 });
 
